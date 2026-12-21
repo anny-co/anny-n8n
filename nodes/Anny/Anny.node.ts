@@ -35,15 +35,16 @@ import {
 
 export class Anny implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Anny',
+		displayName: 'anny',
 		name: 'anny',
+		// eslint-disable-next-line @n8n/community-nodes/icon-prefer-themed-variants -- the anny Butterfly is the same mark on light and dark and passes icon-contrast on both
 		icon: 'file:../../icons/anny.svg',
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description: 'Interact with the anny booking platform',
 		defaults: {
-			name: 'Anny',
+			name: 'anny',
 		},
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],

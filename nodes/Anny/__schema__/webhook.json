@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Anny Webhook Event",
+  "title": "anny Webhook Event",
   "description": "Envelope posted by anny webhooks. The data field contains the affected resource.",
   "type": "object",
   "additionalProperties": true,
