@@ -1,148 +1,90 @@
-# Anny n8n Node Development Guide
+# anny n8n node – development guide
 
-## Quick Overview
+An n8n community node package for the anny API. It ships two nodes (**anny** and **anny Trigger**)
+and two credentials (**anny OAuth2 API** and **anny Access Token API**). The rules n8n sets for
+community nodes are in [AGENTS.md](AGENTS.md) and [.agents/](.agents); read them before changing
+nodes or credentials.
 
-This is a **community node** for n8n that connects to the Anny booking platform API. n8n nodes are plugins that add integrations to n8n workflows.
-
-## Project Structure
+## Project structure
 
 ```
 ├── credentials/
-│   └── AnnyOAuth2Api.credentials.ts   # OAuth2 authentication config
+│   ├── AnnyOAuth2Api.credentials.ts       # OAuth2 (preconfigured clients per region)
+│   └── AnnyAccessTokenApi.credentials.ts  # access token from the anny admin
+├── icons/anny.svg                         # anny Butterfly, used by nodes and credentials
 ├── nodes/Anny/
-│   ├── Anny.node.ts                   # Main node logic
-│   ├── Anny.node.json                 # Node metadata (categories)
-│   ├── resources/                     # Operations grouped by resource
-│   │   ├── booking/index.ts           # Booking CRUD operations
-│   │   └── customer/index.ts          # Customer CRUD operations
-│   ├── shared/
-│   │   ├── transport.ts               # API request helper
-│   │   ├── utils.ts                   # JSON:API payload helpers
-│   │   └── descriptions.ts            # Reusable UI components
-│   └── listSearch/                    # Dropdown data fetchers
-│       ├── getBookings.ts
-│       ├── getCustomers.ts
-│       ├── getServices.ts
-│       └── getResources.ts
-├── icons/
-│   └── anny.svg                       # Node icon (replace with real logo)
-└── package.json                       # Node registration
+│   ├── Anny.node.ts                       # action node: properties + execute
+│   ├── AnnyTrigger.node.ts                # webhook trigger: subscription lifecycle + signature check
+│   ├── Anny*.node.json                    # codex (categories)
+│   ├── __schema__/                        # JSON schemas of the records
+│   ├── listSearch/                        # resource locator lists (bookings, customers, …)
+│   ├── loadOptions/getOrganizations.ts    # organization dropdown (both nodes)
+│   └── shared/
+│       ├── transport.ts                   # annyApiRequest, all pages, response unwrapping
+│       ├── descriptions.ts                # shared properties
+│       └── utils.ts                       # JSON:API payloads, date formatting, Simplify
+└── package.json                           # `n8n` section registers nodes and credentials
 ```
 
-## Key Concepts
+## How it talks to anny
 
-| Concept | What it does |
-|---------|--------------|
-| **Credentials** | Stores auth config (OAuth2 tokens, region) |
-| **Node** | The integration itself - appears in n8n's node panel |
-| **Resource** | Entity type (Booking, Customer, etc.) |
-| **Operation** | Action on a resource (Create, Get, Update, etc.) |
-| **Properties** | UI fields users fill in (dropdowns, text inputs) |
-| **listSearch** | Methods that populate dropdowns dynamically |
+- **Regions:** `co` → `b.anny.co`, `eu` → `b.anny.eu`, `staging` → `b.staging.anny.co`,
+  `local` → `anny.test` (`getBaseUrl` in `shared/transport.ts`; the credential test URLs use the same hosts).
+- **Organization:** both nodes have an *Organization* parameter, sent as `?o=<id>`. Left empty,
+  anny uses the organization that is active for the account, which changes when the user switches
+  organization in anny. A token with a `tenant` claim is always bound to its organization.
+- **Responses:** requests send `Accept: application/json`, which returns flat records instead of
+  JSON:API: a list is a bare array (no paging meta), a single record a plain object. Booking cancel /
+  check-in / check-out ask for JSON:API; `unwrapResponse` flattens JSON:API documents.
+- **Pages:** `annyApiRequestAllItems` asks for 30 per page (15 for organizations, the endpoint's
+  maximum) and reads until an empty page, or stops when a page repeats the previous one.
+- **Errors:** `annyApiRequest` throws a `NodeApiError` with the HTTP status (`httpCode`) and anny's
+  error text, e.g. `[422] Invalid: …`.
+- **Webhooks:** the trigger creates a webhook subscription on activation and deletes it on
+  deactivation. anny signs each call with the subscription's `signing_key` (HMAC-SHA256 of the raw
+  body, hex, header `Signature`); the trigger keeps the key in the workflow's static data and answers
+  401 when the signature doesn't match.
 
-## Current Features
+## Node versions
 
-### Resources & Operations
+The **anny** node has light versions (`version: [1, 1.1]`). Saved workflows keep the version they
+were created with, so a change in output or parameters goes into a new version and is gated with
+`this.getNode().typeVersion` and `'@version'` display options.
 
-| Resource | Operations |
-|----------|------------|
-| **Booking** | Create, Get, Get Many, Update, Cancel, Check In, Check Out |
-| **Customer** | Create, Get, Get Many, Update, Delete |
-| **Make an API Call** | Raw API access (GET, POST, PATCH, DELETE) |
+| Version | Behaviour |
+|---------|-----------|
+| 1 | Get Many with *Page Size* / *Page Number*; booking actions and customer create / update return the response body as anny sends it; Update skips empty fields |
+| 1.1 | Get Many with *Return All* / *Limit*; every operation returns flat records; an Update field that is added but left empty is cleared |
 
-### Regions Supported
-- `anny.co` (International)
-- `anny.eu` (Europe)  
-- `staging` (Sandbox)
+Fixes that apply to both versions: dates without an offset are read in the node's *Timezone*
+(before: the n8n server's time zone), Create Customer sends *Mobile*, Delete Customer returns
+`{ id, deleted: true }`.
 
----
+## Run it locally
 
-## Testing Locally
-
-### 1. Build the node
 ```bash
-npm run build
+npm ci
+npm run dev     # starts n8n on http://localhost:5678 with this package linked, rebuilds on change
 ```
 
-### 2. Run n8n with this node
-```bash
-npm run dev
-```
-This starts n8n with your node loaded. Open http://localhost:5678
-
-### 3. Set up credentials
-1. Go to **Credentials** → **Add Credential** → **Anny OAuth2 API**
-2. Select your region
-3. Enter OAuth Client ID and Client Secret (from environment or custom)
-4. Click **Connect** to authenticate
-
-### 4. Create a test workflow
-1. Add an **Anny** node to the canvas
-2. Select a resource (e.g., Customer)
-3. Select an operation (e.g., Get Many)
-4. Execute the node
-
----
-
-## Next Steps
-
-### Immediate
-- [ ] Replace `icons/anny.svg` with the official Anny logo
-- [ ] Add OAuth Client IDs/Secrets to n8n environment variables
-- [ ] Test all operations against staging environment
-
-### Phase 2 - Add More Resources
-- [ ] **Service** resource (Get, Get Many)
-- [ ] **Resource** resource (Get, Get Many) - staff/rooms
-- [ ] **Order** resource (Create, Get, Get Many)
-
-### Phase 3 - Webhooks (Trigger Node)
-Create `AnnyTrigger.node.ts` for real-time events:
-- `bookings.created`, `bookings.updated`, `bookings.cancelled`
-- `customers.created`, `customers.updated`, `customers.deleted`
-
-### Phase 4 - Publishing
-1. Update `package.json` metadata
-2. Test thoroughly
-3. Publish to npm: `npm publish`
-4. Submit to [n8n community nodes](https://docs.n8n.io/integrations/community-nodes/)
-
----
-
-## Common Commands
+Add an **anny OAuth2 API** credential (region *Sandbox (Staging)* for testing) or an
+**anny Access Token API** credential with a token from the anny admin, then use the nodes.
 
 | Command | Purpose |
 |---------|---------|
-| `npm run build` | Compile TypeScript to JavaScript |
-| `npm run dev` | Start n8n with this node for testing |
-| `npm run lint` | Check code style |
-| `npm run lint:fix` | Auto-fix code style issues |
+| `npm run build` | Compile to `dist/` |
+| `npm run dev` | n8n with this node, watch mode |
+| `npm run lint` | n8n's community node rules (strict mode: `eslint.config.mjs` must stay the default) |
+| `npm run lint:fix` | Fix what can be fixed |
+| `npm run release` | Bump version, changelog, tag and push (see below) |
 
----
+## Release
 
-## Environment Variables
+n8n requires community nodes to be published from GitHub Actions with npm provenance.
 
-Set these in n8n for OAuth to work:
-
-```env
-# OAuth Client Credentials (provided by Anny)
-ANNY_CLIENT_ID_CO=your-client-id-co
-ANNY_CLIENT_SECRET_CO=your-secret-co
-ANNY_CLIENT_ID_EU=your-client-id-eu
-ANNY_CLIENT_SECRET_EU=your-secret-eu
-ANNY_CLIENT_ID_STAGING=your-client-id-staging
-ANNY_CLIENT_SECRET_STAGING=your-secret-staging
-```
-
-> **Note:** Currently, credentials must be entered manually in n8n. To use ENV variables, update `AnnyOAuth2Api.credentials.ts` to read from `process.env`.
-
----
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| Node not appearing | Run `npm run build`, restart n8n |
-| OAuth fails | Check region matches your credentials |
-| API errors | Check n8n execution logs, verify scopes |
-| TypeScript errors | Run `npm run build` to see detailed errors |
+1. `npm run release` on `main` with a clean working tree: lint, build, version bump, `CHANGELOG.md`,
+   commit, tag (e.g. `1.2.0`), push and a GitHub release. `n8n-node release` only runs on a branch
+   named `main`.
+2. The tag starts `.github/workflows/publish.yml`, which publishes to npm with provenance. It needs
+   npm Trusted Publishing for `anny-co/anny-n8n` (`publish.yml`) or an `NPM_TOKEN` secret; the setup
+   is described at the top of the workflow.
