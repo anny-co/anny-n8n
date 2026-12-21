@@ -26,29 +26,64 @@ export function toJsonApiPayload(
 	return { data };
 }
 
+/** Offset of `timeZone` from UTC in minutes at the given instant (e.g. 60 for Europe/Berlin in winter). */
+function getTimeZoneOffset(timeZone: string, epochMs: number): number {
+	const parts = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		hourCycle: 'h23',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit',
+	}).formatToParts(new Date(epochMs));
+	const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+	const wallClockAsUtc = Date.UTC(
+		get('year'),
+		get('month') - 1,
+		get('day'),
+		get('hour'),
+		get('minute'),
+		get('second'),
+	);
+	return Math.round((wallClockAsUtc - Math.floor(epochMs / 1000) * 1000) / 60000);
+}
+
 /**
- * Formats a date to ISO 8601 with timezone offset (Y-m-d\TH:i:sP format)
- * Example output: 2024-01-15T14:30:00+01:00
+ * Formats a date as ISO 8601 with offset (Y-m-d\TH:i:sP), e.g. 2024-01-15T14:30:00+01:00.
+ * A value without an offset (what n8n's date picker yields) is read as wall-clock time in
+ * `timeZone`; a value with an offset or `Z` keeps its instant and is shown in `timeZone`.
  */
-export function formatDateTime(date: string | Date): string {
-	const d = typeof date === 'string' ? new Date(date) : date;
+export function formatDateTime(value: string, timeZone: string): string {
+	const naive =
+		/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?$/.exec(value.trim());
 
+	let epochMs: number;
+	if (naive) {
+		const [, y, mo, d, h = '0', mi = '0', s = '0'] = naive;
+		const wallClock = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s);
+		// Two passes settle the offset around DST changes
+		let offset = getTimeZoneOffset(timeZone, wallClock);
+		offset = getTimeZoneOffset(timeZone, wallClock - offset * 60000);
+		epochMs = wallClock - offset * 60000;
+	} else {
+		epochMs = new Date(value).getTime();
+		if (Number.isNaN(epochMs)) {
+			throw new Error(`Invalid date: "${value}"`);
+		}
+	}
+
+	const offset = getTimeZoneOffset(timeZone, epochMs);
+	const local = new Date(epochMs + offset * 60000);
 	const pad = (n: number) => String(n).padStart(2, '0');
+	const sign = offset >= 0 ? '+' : '-';
 
-	const year = d.getFullYear();
-	const month = pad(d.getMonth() + 1);
-	const day = pad(d.getDate());
-	const hours = pad(d.getHours());
-	const minutes = pad(d.getMinutes());
-	const seconds = pad(d.getSeconds());
-
-	// Get timezone offset in hours and minutes
-	const tzOffset = -d.getTimezoneOffset();
-	const tzSign = tzOffset >= 0 ? '+' : '-';
-	const tzHours = pad(Math.floor(Math.abs(tzOffset) / 60));
-	const tzMins = pad(Math.abs(tzOffset) % 60);
-
-	return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}${tzSign}${tzHours}:${tzMins}`;
+	return (
+		`${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}` +
+		`T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:${pad(local.getUTCSeconds())}` +
+		`${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+	);
 }
 
 function compact(data: IDataObject): IDataObject {

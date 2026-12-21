@@ -33,28 +33,21 @@ export async function getBookings(
 	}
 
 	let items: BookingItem[] = [];
-	let meta: IDataObject = {};
 
-	try {
-		const response = await annyApiRequest.call(this, 'GET', '/api/v1/bookings', qs) as IDataObject;
-		items = (response.data || response) as BookingItem[];
-		meta = (response.meta || {}) as IDataObject;
-	} catch {
-		// Return empty if request fails
-	}
+	const response = await annyApiRequest.call(this, 'GET', '/api/v1/bookings', qs) as IDataObject;
+	items = (response.data || response) as BookingItem[];
 
 	const results: INodeListSearchItems[] = (Array.isArray(items) ? items : []).map((item: BookingItem) => {
 		const status = item.status || '';
 		
 		return {
-			name: `${item.number} | ${item.description} | ${status}`,
+			name: [item.number, item.description, status].filter(Boolean).join(' | '),
 			value: item.id,
 		};
 	});
 
-	const hasMore = meta.current_page !== undefined && 
-		meta.last_page !== undefined &&
-		(meta.current_page as number) < (meta.last_page as number);
+	// Flat JSON lists carry no paging meta: a full page means there may be more
+	const hasMore = results.length === perPage;
 	
 	const nextPaginationToken = hasMore ? String(page + 1) : undefined;
 
