@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches:
-      # master today; main once the default branch is renamed (`n8n-node release` requires main)
-      - master
       - main
 
 # Cancel in-progress runs for the same branch/PR to avoid wasting CI minutes.
