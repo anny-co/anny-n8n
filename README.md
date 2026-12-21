@@ -20,29 +20,42 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-- Bookings: get, list (with filters), cancel, check-in, check-out
+**anny** node:
+
+- Bookings: get, list (with filters), cancel, check in, check out
 - Customers: create, get, list (with filters), update, delete
 - Orders, invoices, plan subscriptions, services, resources: get and list with filters and includes
-- Availability: get upcoming intervals for a resource/service combination
-- API Call: run arbitrary requests against `/api/*` with custom method, params, headers, and body
-- Triggers: webhooks for bookings (created/started/ended/updated/checked-in/checked-out/cancelled/deleted), customers (created/updated/deleted), orders (created/updated/deleted), invoices (created/updated/deleted)
+- Get Many: *Return All* or up to a *Limit*, with search, sort, custom filters and *Simplify*
+- Availability: upcoming intervals, start times and end times for a service (optionally on one resource)
+
+**anny Trigger** node (webhooks):
+
+- Bookings: created, confirmed, updated, canceled, started, ended, checked in, checked out, deleted
+- Customers: created, updated, deleted
+- Orders: created, updated, deleted
+- Invoices: created, updated, finalised, deleted
 
 ## Credentials
 
-- Uses OAuth2 with preconfigured scopes; only pick your region (anny.co, anny.eu, staging, or local) and complete the OAuth flow.
-- The credential tests by fetching your user profile from the selected region.
+Two ways to sign in, both with a region (anny.co, anny.eu, staging or local):
+
+- **anny OAuth2 API**: OAuth2 with preconfigured scopes; pick your region and complete the OAuth flow.
+- **anny Access Token API**: an access token from the anny admin interface.
+
+Both credentials are tested by fetching your user profile from the selected region.
 
 ## Compatibility
 
-- Built with nodes API v1 via `@n8n/node-cli` 0.13.0 (`n8n-workflow` 1.113.0).
-- Tested locally with n8n 1.x; use a current n8n release for best results.
+- Built with nodes API v1 via `@n8n/node-cli` 1.6.5; use a current n8n release.
+- The **anny** node has two versions. Workflows created before 1.1 keep version 1 (*Page Size* / *Page Number*); new nodes use 1.1 (*Return All* / *Limit*, flat records from every operation).
 
 ## Usage
 
-- Add the **anny OAuth2 API** credential first; choose the right region and finish the OAuth consent.
-- Use **anny Booking** to create or manage bookings; include related data via the `include` field when needed.
-- Use the trigger nodes to subscribe to anny webhooks automatically; they create and clean up webhook subscriptions for the selected events.
-- For unsupported endpoints, use **anny API Call** to hit any `/api/v1/*` path with custom parameters.
+- Add an **anny OAuth2 API** or **anny Access Token API** credential first and choose the right region.
+- Pick the **Organization** in each node if your account belongs to more than one. Left empty, the node works in the organization that is active for your account in anny, which changes when you switch organization there.
+- Use the **anny** node to read and manage bookings, customers and the other resources; include related data via the `include` field when needed.
+- Use the **anny Trigger** node to react to anny events; it creates the webhook subscription when the workflow is activated, removes it when it is deactivated, and rejects calls without a valid anny signature.
+- For endpoints the node doesn't cover, use n8n's **HTTP Request** node against the [anny API](https://docs.anny.co).
 
 ## Resources
 
@@ -51,4 +64,4 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Version history
 
-- 0.1.0: Initial release of the anny node pack (bookings, customers, orders, invoices, plan subscriptions, resources, services, triggers, and generic API call).
+See [CHANGELOG.md](CHANGELOG.md).
