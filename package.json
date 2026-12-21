@@ -1,7 +1,7 @@
 {
 	"name": "n8n-nodes-anny",
 	"version": "1.1.2",
-	"description": "n8n nodes for the Anny booking platform",
+	"description": "n8n nodes for the anny booking platform",
 	"license": "MIT",
 	"homepage": "https://anny.co",
 	"keywords": [
@@ -46,10 +46,10 @@
 		]
 	},
 	"devDependencies": {
-		"@n8n/node-cli": "*",
+		"@n8n/node-cli": "1.6.5",
 		"eslint": "9.32.0",
 		"prettier": "3.6.2",
-		"release-it": "^19.0.4",
+		"release-it": "^21.3.0",
 		"typescript": "5.9.2"
 	},
 	"peerDependencies": {
