@@ -5,9 +5,23 @@ import type {
 	INodeTypeDescription,
 	IWebhookResponseData,
 	IDataObject,
+	JsonObject,
 } from 'n8n-workflow';
 import { NodeConnectionTypes, NodeApiError } from 'n8n-workflow';
-import { annyApiRequest } from './shared/transport';
+import { createHmac, timingSafeEqual } from 'crypto';
+import { getOrganizations } from './loadOptions/getOrganizations';
+import { organizationField } from './shared/descriptions';
+import { annyApiRequest, getHttpCode, isNodeApiError, unwrapResponse } from './shared/transport';
+
+/** True when `signature` is the HMAC-SHA256 (hex) of the raw body with the subscription's signing key. */
+function isValidSignature(rawBody: Buffer, signature: unknown, signingKey: string): boolean {
+	if (typeof signature !== 'string') {
+		return false;
+	}
+	const expected = Buffer.from(createHmac('sha256', signingKey).update(rawBody).digest('hex'));
+	const received = Buffer.from(signature);
+	return expected.length === received.length && timingSafeEqual(expected, received);
+}
 
 export class AnnyTrigger implements INodeType {
 	description: INodeTypeDescription = {
@@ -71,6 +85,11 @@ export class AnnyTrigger implements INodeType {
 				default: 'oAuth2',
 			},
 			{
+				...organizationField,
+				description:
+					'The anny organization whose events start the workflow. Leave empty to use the organization that is active for your account in anny when the workflow is activated. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+			},
+			{
 				displayName: 'Events',
 				name: 'events',
 				type: 'multiOptions',
@@ -79,12 +98,20 @@ export class AnnyTrigger implements INodeType {
 				description: 'The events to listen to',
 				options: [
 					{
+						name: 'Booking Canceled',
+						value: 'bookings.canceled',
+					},
+					{
 						name: 'Booking Checked In',
 						value: 'bookings.checked-in',
 					},
 					{
 						name: 'Booking Checked Out',
 						value: 'bookings.checked-out',
+					},
+					{
+						name: 'Booking Confirmed',
+						value: 'bookings.confirmed',
 					},
 					{
 						name: 'Booking Created',
@@ -128,7 +155,7 @@ export class AnnyTrigger implements INodeType {
 					},
 					{
 						name: 'Invoice Finalized',
-						value: 'invoices.finalized',
+						value: 'invoices.finalised',
 					},
 					{
 						name: 'Invoice Updated',
@@ -149,7 +176,12 @@ export class AnnyTrigger implements INodeType {
 				],
 			},
 		],
-		usableAsTool: true,
+	};
+
+	methods = {
+		loadOptions: {
+			getOrganizations,
+		},
 	};
 
 	webhookMethods = {
@@ -158,15 +190,29 @@ export class AnnyTrigger implements INodeType {
 				const staticData = this.getWorkflowStaticData('node');
 				if (staticData.webhookId) {
 					try {
-						await annyApiRequest.call(
+						const response = await annyApiRequest.call(
 							this,
 							'GET',
 							`/api/v1/webhook-subscriptions/${staticData.webhookId}`,
 						);
+						// Subscriptions created before signatures were checked: keep the key from now on
+						const subscription = unwrapResponse(response) as IDataObject;
+						if (!staticData.signingKey && subscription.signing_key) {
+							staticData.signingKey = subscription.signing_key;
+						}
 						return true;
-					} catch {
-						delete staticData.webhookId;
-						return false;
+					} catch (error) {
+						// Only a 404 means the subscription is gone; on other errors (5xx, auth)
+						// recreating it would leave the old one firing and run the workflow twice
+						if (getHttpCode(error) === '404') {
+							delete staticData.webhookId;
+							delete staticData.signingKey;
+							return false;
+						}
+						const nodeError = isNodeApiError(error)
+							? error
+							: new NodeApiError(this.getNode(), error as JsonObject);
+						throw nodeError;
 					}
 				}
 				return false;
@@ -197,13 +243,8 @@ export class AnnyTrigger implements INodeType {
 						body,
 					);
 
-					let webhookId: string | undefined;
-					if (response.data && typeof response.data === 'object') {
-						const data = response.data as IDataObject;
-						webhookId = data.id as string;
-					} else if (response.id) {
-						webhookId = response.id as string;
-					}
+					const subscription = unwrapResponse(response) as IDataObject;
+					const webhookId = subscription.id as string | undefined;
 
 					if (!webhookId) {
 						throw new NodeApiError(this.getNode(), {
@@ -214,13 +255,15 @@ export class AnnyTrigger implements INodeType {
 
 					const staticData = this.getWorkflowStaticData('node');
 					staticData.webhookId = webhookId;
+					staticData.signingKey = subscription.signing_key;
 
 					return true;
 				} catch (error) {
-					throw new NodeApiError(this.getNode(), {
-						message: 'Failed to create anny webhook',
-						description: (error as Error).message,
-					});
+					const nodeError = isNodeApiError(error)
+						? error
+						: new NodeApiError(this.getNode(), error as JsonObject);
+					nodeError.message = `Failed to create anny webhook: ${nodeError.message}`;
+					throw nodeError;
 				}
 			},
 
@@ -238,11 +281,17 @@ export class AnnyTrigger implements INodeType {
 						'DELETE',
 						`/api/v1/webhook-subscriptions/${webhookId}`,
 					);
-				} catch {
-					// Webhook might already be deleted
+				} catch (error) {
+					// Already gone (404) is fine; anything else may leave a subscription behind in anny
+					if (getHttpCode(error) !== '404') {
+						this.logger.warn(
+							`Could not delete anny webhook subscription ${webhookId}: ${(error as Error).message}`,
+						);
+					}
 				}
 
 				delete staticData.webhookId;
+				delete staticData.signingKey;
 				return true;
 			},
 		},
@@ -252,13 +301,21 @@ export class AnnyTrigger implements INodeType {
 		const body = this.getBodyData();
 		const headers = this.getHeaderData();
 
+		// anny signs every call with the subscription's signing key (header "Signature")
+		const signingKey = this.getWorkflowStaticData('node').signingKey as string | undefined;
+		const { rawBody } = this.getRequestObject() as { rawBody?: Buffer };
+		if (signingKey && (!Buffer.isBuffer(rawBody) || !isValidSignature(rawBody, headers.signature, signingKey))) {
+			this.getResponseObject().status(401).send('Invalid signature').end();
+			return { noWebhookResponse: true };
+		}
+
 		return {
 			workflowData: [
 				[
 					{
 						json: {
-							event: headers['x-anny-event'] || 'unknown',
-							timestamp: headers['x-anny-timestamp'] || new Date().toISOString(),
+							event: body.event ?? headers['x-anny-event'] ?? 'unknown',
+							timestamp: body.triggered_at ?? new Date().toISOString(),
 							...body,
 						},
 					},
