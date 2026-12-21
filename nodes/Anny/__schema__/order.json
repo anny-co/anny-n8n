@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Anny Order",
+  "title": "anny Order",
   "description": "Order confirmation object returned by the anny API.",
   "type": "object",
   "additionalProperties": true,

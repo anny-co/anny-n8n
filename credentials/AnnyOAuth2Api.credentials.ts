@@ -13,8 +13,10 @@ export class AnnyOAuth2Api implements ICredentialType {
 
 	extends = ['oAuth2Api'];
 
-	displayName = 'Anny OAuth2 API';
+	// eslint-disable-next-line n8n-nodes-base/cred-class-field-display-name-miscased -- brand name is lowercase
+	displayName = 'anny OAuth2 API';
 
+	// eslint-disable-next-line @n8n/community-nodes/icon-prefer-themed-variants -- the anny Butterfly is the same mark on light and dark and passes icon-contrast on both
 	icon: Icon = 'file:../icons/anny.svg';
 
 	documentationUrl = 'https://docs.anny.co';
