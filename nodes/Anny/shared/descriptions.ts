@@ -53,6 +53,38 @@ export const customFiltersField: INodeProperties = {
 	],
 };
 
+export const organizationField: INodeProperties = {
+	displayName: 'Organization Name or ID',
+	name: 'organizationId',
+	type: 'options',
+	typeOptions: {
+		loadOptionsMethod: 'getOrganizations',
+		loadOptionsDependsOn: ['authentication'],
+	},
+	default: '',
+	description:
+		'The anny organization to work in. Leave empty to use the organization that is active for your account in anny. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+};
+
+export const returnAllField: INodeProperties = {
+	displayName: 'Return All',
+	name: 'returnAll',
+	type: 'boolean',
+	default: false,
+	description: 'Whether to return all results or only up to a given limit',
+};
+
+export const limitField: INodeProperties = {
+	displayName: 'Limit',
+	name: 'limit',
+	type: 'number',
+	typeOptions: {
+		minValue: 1,
+	},
+	default: 50,
+	description: 'Max number of results to return',
+};
+
 export const pageSizeField: INodeProperties = {
 	displayName: 'Page Size',
 	name: 'pageSize',

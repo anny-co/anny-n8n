@@ -1,12 +1,4 @@
-import type {
-	ICredentialType,
-	INodeProperties,
-	Icon,
-	ICredentialDataDecryptedObject,
-	IHttpRequestOptions,
-	IDataObject,
-} from 'n8n-workflow';
-import { getBaseUrl } from '../nodes/Anny/shared/transport';
+import type { ICredentialType, INodeProperties, Icon } from 'n8n-workflow';
 
 export class AnnyOAuth2Api implements ICredentialType {
 	name = 'annyOAuth2Api';
@@ -111,47 +103,5 @@ export class AnnyOAuth2Api implements ICredentialType {
 			type: 'hidden',
 			default: [],
 		},
-		{
-			displayName: 'Organization ID',
-			name: 'organizationId',
-			type: 'hidden',
-			default: '',
-		},
 	];
-
-	// Pre-authentication hook to fetch and store organization ID
-	async preAuthentication(
-		this: { helpers: { httpRequest: (options: IHttpRequestOptions) => Promise<IDataObject> } },
-		credentials: ICredentialDataDecryptedObject,
-	): Promise<IDataObject> {
-		const baseUrl = getBaseUrl(credentials.region as string);
-		const oauthTokenData = credentials.oauthTokenData as IDataObject | undefined;
-		const accessToken = oauthTokenData?.access_token as string | undefined;
-
-		// Fetch user with active organization
-		const response = await this.helpers.httpRequest({
-			method: 'GET',
-			url: `${baseUrl}/api/v1/user?include=active_organization`,
-			headers: {
-				Authorization: `Bearer ${accessToken}`,
-				Accept: 'application/json',
-			},
-		});
-
-		// Extract organization ID from response
-		let organizationId = '';
-		if (response.data && typeof response.data === 'object') {
-			const data = response.data as IDataObject;
-			const relationships = data.relationships as IDataObject | undefined;
-			if (relationships?.active_organization) {
-				const activeOrg = relationships.active_organization as IDataObject;
-				const orgData = activeOrg.data as IDataObject | undefined;
-				if (orgData?.id) {
-					organizationId = orgData.id as string;
-				}
-			}
-		}
-
-		return { organizationId };
-	}
 }
