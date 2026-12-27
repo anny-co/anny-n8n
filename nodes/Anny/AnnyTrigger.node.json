@@ -5,5 +5,17 @@
 	"categories": ["Sales"],
 	"subcategories": {
 		"Sales": ["Booking & Scheduling"]
+	},
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/anny-co/anny-n8n?tab=readme-ov-file#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/anny-co/anny-n8n?tab=readme-ov-file"
+			}
+		]
 	}
 }
