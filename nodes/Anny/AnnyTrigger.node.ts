@@ -27,8 +27,7 @@ export class AnnyTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'anny Trigger',
 		name: 'annyTrigger',
-		// eslint-disable-next-line @n8n/community-nodes/icon-prefer-themed-variants -- the anny Butterfly is the same mark on light and dark and passes icon-contrast on both
-		icon: 'file:../../icons/anny.svg',
+		icon: { light: 'file:../../icons/anny.svg', dark: 'file:../../icons/anny.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["events"].join(", ")}}',

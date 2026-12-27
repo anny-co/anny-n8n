@@ -1,7 +1,7 @@
 # anny n8n node – development guide
 
 An n8n community node package for the anny API. It ships two nodes (**anny** and **anny Trigger**)
-and two credentials (**anny OAuth2 API** and **anny Access Token API**). The rules n8n sets for
+and two credentials (**Anny OAuth2 API** and **Anny Access Token API**). The rules n8n sets for
 community nodes are in [AGENTS.md](AGENTS.md) and [.agents/](.agents); read them before changing
 nodes or credentials.
 
@@ -67,8 +67,8 @@ npm ci
 npm run dev     # starts n8n on http://localhost:5678 with this package linked, rebuilds on change
 ```
 
-Add an **anny OAuth2 API** credential (region *Sandbox (Staging)* for testing) or an
-**anny Access Token API** credential with a token from the anny admin, then use the nodes.
+Add an **Anny OAuth2 API** credential (region *Sandbox (Staging)* for testing) or an
+**Anny Access Token API** credential with a token from the anny admin, then use the nodes.
 
 | Command | Purpose |
 |---------|---------|
@@ -81,6 +81,12 @@ Add an **anny OAuth2 API** credential (region *Sandbox (Staging)* for testing) o
 ## Release
 
 n8n requires community nodes to be published from GitHub Actions with npm provenance.
+
+Before releasing, run n8n's verification scan on the working tree:
+`npx @n8n/scan-community-package .`. It ignores `eslint-disable` comments, so a rule that
+`npm run lint` lets through with a disable comment can still fail verification. That is why the
+credential names are title case (**Anny OAuth2 API**): the scan requires it, while node names may
+stay lowercase.
 
 1. `npm run release` on `main` with a clean working tree: lint, build, version bump, `CHANGELOG.md`,
    commit, tag (e.g. `1.2.0`), push and a GitHub release. `n8n-node release` only runs on a branch

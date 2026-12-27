@@ -66,8 +66,7 @@ export class Anny implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'anny',
 		name: 'anny',
-		// eslint-disable-next-line @n8n/community-nodes/icon-prefer-themed-variants -- the anny Butterfly is the same mark on light and dark and passes icon-contrast on both
-		icon: 'file:../../icons/anny.svg',
+		icon: { light: 'file:../../icons/anny.svg', dark: 'file:../../icons/anny.svg' },
 		group: ['transform'],
 		// 1.1: Return All / Limit instead of page fields, unwrapped single records, clearable update fields
 		version: [1, 1.1],

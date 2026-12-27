@@ -39,8 +39,8 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 Two ways to sign in, both with a region (anny.co, anny.eu, staging or local):
 
-- **anny OAuth2 API**: OAuth2 with preconfigured scopes; pick your region and complete the OAuth flow.
-- **anny Access Token API**: an access token from the anny admin interface.
+- **Anny OAuth2 API**: OAuth2 with preconfigured scopes; pick your region and complete the OAuth flow.
+- **Anny Access Token API**: an access token from the anny admin interface.
 
 Both credentials are tested by fetching your user profile from the selected region.
 
@@ -51,7 +51,7 @@ Both credentials are tested by fetching your user profile from the selected regi
 
 ## Usage
 
-- Add an **anny OAuth2 API** or **anny Access Token API** credential first and choose the right region.
+- Add an **Anny OAuth2 API** or **Anny Access Token API** credential first and choose the right region.
 - Pick the **Organization** in each node if your account belongs to more than one. Left empty, the node works in the organization that is active for your account in anny, which changes when you switch organization there.
 - Use the **anny** node to read and manage bookings, customers and the other resources; include related data via the `include` field when needed.
 - Use the **anny Trigger** node to react to anny events; it creates the webhook subscription when the workflow is activated, removes it when it is deactivated, and rejects calls without a valid anny signature.
