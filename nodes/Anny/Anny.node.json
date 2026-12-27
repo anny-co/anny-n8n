@@ -3,9 +3,6 @@
 	"nodeVersion": "1.1",
 	"codexVersion": "1.0",
 	"categories": ["Sales"],
-	"subcategories": {
-		"Sales": ["Booking & Scheduling"]
-	},
 	"resources": {
 		"credentialDocumentation": [
 			{
