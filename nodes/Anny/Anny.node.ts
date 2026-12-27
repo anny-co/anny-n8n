@@ -259,14 +259,36 @@ export class Anny implements INodeType {
 					},
 				},
 			},
-			// Availability - Start Date for getUpcomingIntervals
-			// eslint-disable-next-line @n8n/community-nodes/non-required-fields-in-collection -- optional on purpose; moving it into a collection would break saved workflows
+			// Availability - options for getUpcomingIntervals
 			{
-				displayName: 'Start Date',
+				displayName: 'Options',
+				name: 'availabilityOptions',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				displayOptions: {
+					show: {
+						resource: ['availability'],
+						operation: ['getUpcomingIntervals'],
+					},
+				},
+				options: [
+					{
+						displayName: 'Start Date',
+						name: 'startDate',
+						type: 'dateTime',
+						default: '',
+						description:
+							'Start date for pagination (use page_end_date from previous response to get more intervals)',
+					},
+				],
+			},
+			// Start Date used to be a top-level field. Kept hidden so saved workflows keep their value.
+			{
+				displayName: 'Start Date (Legacy)',
 				name: 'startDate',
-				type: 'dateTime',
+				type: 'hidden',
 				default: '',
-				description: 'Start date for pagination (use page_end_date from previous response to get more intervals)',
 				displayOptions: {
 					show: {
 						resource: ['availability'],
@@ -1659,7 +1681,10 @@ export class Anny implements INodeType {
 					if (resourceIdValue) qs.resource_id = resourceIdValue;
 
 					if (operation === 'getUpcomingIntervals') {
-						const startDate = this.getNodeParameter('startDate', i, '') as string;
+						const availabilityOptions = this.getNodeParameter('availabilityOptions', i, {}) as IDataObject;
+						const startDate =
+							(availabilityOptions.startDate as string | undefined) ||
+							(this.getNodeParameter('startDate', i, '') as string);
 						if (startDate) qs.start_date = formatDateTime(String(startDate), timezone);
 						response = await annyApiRequest.call(this, 'GET', '/api/v1/availability/upcoming-intervals', qs, undefined, { itemIndex: i, jsonApiBody: false });
 					} else if (operation === 'getStartTimes') {
